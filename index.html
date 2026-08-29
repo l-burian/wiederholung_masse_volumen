@@ -73,11 +73,23 @@
       padding:10px 12px;
       cursor:grab;
       user-select:none;
+      -webkit-user-select:none;
+      touch-action:manipulation;
       box-shadow:0 2px 4px rgba(0,0,0,.08);
       max-width:330px;
     }
     .tile:active{cursor:grabbing}
     .tile.dragging{opacity:.45}
+    .tile.selected{
+      outline:3px solid var(--blue2);
+      outline-offset:2px;
+      background:#ffe599;
+      box-shadow:0 0 0 4px rgba(68,114,196,.15);
+    }
+    .dropzone.tap-target{
+      border-color:var(--blue2);
+      background:#eef5ff;
+    }
 
     table{
       width:100%;
@@ -266,8 +278,9 @@
   <h1>Wiederholung: Masse und Volumen</h1>
 
   <div class="intro">
-    <strong>Aufgabe:</strong> Ziehe die Textkarten in die passenden Lücken der Tabelle.
-    Achtung: Es sind auch falsche Antworten dabei. Prüfe deine Lösung anschließend mit dem Button unten.
+    <strong>Aufgabe:</strong> Ordne die Textkarten den passenden Lücken der Tabelle zu.
+    <strong>Am Touchscreen:</strong> Tippe zuerst eine Textkarte und danach das gewünschte Tabellenfeld an.
+    Mit Maus oder Trackpad kannst du die Karten weiterhin ziehen. Achtung: Es sind auch falsche Antworten dabei.
   </div>
 
   <div class="card">
@@ -323,7 +336,7 @@
       <strong>Zum Schluss:</strong> Wenn du die Tabelle überprüft und alle Fehler verbessert hast, übernimm die vollständig richtige Tabelle in deinen Hefter.
     </div>
 
-    <div class="note">Tipp: Eine bereits abgelegte Karte kann wieder zurück in den Kartenbereich gezogen werden.</div>
+    <div class="note">Tipp: Am Touchscreen kannst du eine bereits abgelegte Karte antippen und danach ein anderes Tabellenfeld antippen. Tippe auf den Kartenbereich, um eine ausgewählte Karte dorthin zurückzulegen.</div>
 
 
     <div class="extra-title">Zusatzaufgabe für Schnelle: Fehlerdetektiv</div>
@@ -473,6 +486,7 @@ const cards = [
 ];
 
 let dragged = null;
+let selectedTile = null;
 
 function shuffle(arr){
   const a=[...arr];
@@ -500,7 +514,50 @@ function createTile(card){
     dragged=null;
   });
 
+  // Touch-/Klick-Bedienung: Karte auswählen, anschließend Zielfeld antippen.
+  div.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    selectTile(div);
+  });
+
   return div;
+}
+
+function selectTile(tile){
+  if(selectedTile===tile){
+    tile.classList.remove("selected");
+    selectedTile=null;
+    setTapTargets(false);
+    return;
+  }
+
+  if(selectedTile) selectedTile.classList.remove("selected");
+  selectedTile=tile;
+  selectedTile.classList.add("selected");
+  setTapTargets(true);
+}
+
+function setTapTargets(active){
+  document.querySelectorAll(".dropzone").forEach(z=>z.classList.toggle("tap-target",active));
+}
+
+function placeSelectedIn(zone){
+  if(!selectedTile) return;
+
+  if(zone.id==="bank"){
+    zone.appendChild(selectedTile);
+  }else{
+    const existing=zone.querySelector(".tile");
+    if(existing && existing!==selectedTile){
+      document.getElementById("bank").appendChild(existing);
+    }
+    zone.appendChild(selectedTile);
+  }
+
+  selectedTile.classList.remove("selected");
+  selectedTile=null;
+  setTapTargets(false);
+  clearStatus();
 }
 
 function renderBank(){
@@ -536,6 +593,12 @@ function wireDropzones(){
       }
 
       clearStatus();
+    });
+
+    // Antippen/Klicken des Zielbereichs verschiebt die zuvor ausgewählte Karte.
+    zone.addEventListener("click", (e)=>{
+      if(e.target.closest(".tile")) return;
+      if(selectedTile) placeSelectedIn(zone);
     });
   });
 }
@@ -574,6 +637,11 @@ function checkAnswers(){
 }
 
 function resetGame(){
+  if(selectedTile){
+    selectedTile.classList.remove("selected");
+    selectedTile=null;
+    setTapTargets(false);
+  }
   document.querySelectorAll(".dropzone .tile").forEach(tile=>{
     document.getElementById("bank").appendChild(tile);
   });
